@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#dc3545">
+    <title>Slovník AJ</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- iOS Support -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Slovník AJ">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+            background: #f5f5f5;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            max-width: 100vw;
+            min-height: 100vh;
+            background: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Horní lišta */
+        .top-bar {
+            background: white;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid #e0e0e0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .left-controls {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #333;
+            padding: 8px;
+            border-radius: 50%;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .icon-btn:hover {
+            background: #f0f0f0;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.95);
+        }
+
+        .tooltip {
+            position: absolute;
+            bottom: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            z-index: 1000;
+        }
+
+        .icon-btn:hover .tooltip {
+            opacity: 1;
+        }
+
+        .right-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        /* Hlavní nadpis */
+        .main-title {
+            text-align: center;
+            color: #dc3545;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 16px;
+            flex: 1;
+        }
+
+        @media (max-width: 600px) {
+            .main-title {
+                font-size: 16px;
+                padding: 12px 8px;
+            }
+        }
+
+        /* Status řádek */
+        .status-bar {
+            text-align: center;
+            color: #007bff;
+            font-size: 14px;
+            padding: 8px;
+            background: #f8f9fa;
+        }
+
+        .status-online {
+            color: #28a745;
+        }
+
+        .status-offline {
+            color: #6c757d;
+        }
+
+        /* Název tabulky */
+        .table-name {
+            padding: 12px 16px;
+            font-size: 16px;
+            font-weight: 500;
+            color: #333;
+        }
+
+        /* Hlavní obsah */
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0 4px 80px 4px; /* Zmenšeno z 0 8px 80px 8px */
+        }
+
+        /* Tabulka */
+        .vocabulary-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            border: 2px solid #333;
+            margin-top: 8px;
+        }
+
+        .vocabulary-table th {
+            background: #ffb6c1;
+            padding: 8px 6px; /* Zmenšeno z 12px 8px */
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid #333;
+            font-size: 14px;
+            cursor: pointer;
+            user-select: none;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        /* Zajištění zobrazení emoji vlaječky */
+        .vocabulary-table th::after {
+            font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+        }
+        
+        .flag-text {
+            font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Android Emoji", sans-serif;
+            font-size: 16px;
+            display: inline-block;
+            margin-left: 4px;
+        }
+        
+        /* Fallback pokud emoji nefungují */
+        @supports not (font-family: "Segoe UI Emoji") {
+            .flag-text::before {
+                content: "";
+            }
+        }
+
+        .vocabulary-table th:hover {
+            background: #ff9db3;
+        }
+
+        .vocabulary-table td {
+            padding: 6px 6px; /* Zmenšeno z 12px 8px */
+            border-bottom: 1px solid #ddd;
+            vertical-align: middle;
+        }
+
+        .vocabulary-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .vocabulary-table th:nth-child(1),
+        .vocabulary-table td:nth-child(1) {
+            width: 40%;
+            border-right: 1px solid #ddd;
+        }
+
+        .vocabulary-table th:nth-child(2),
+        .vocabulary-table td:nth-child(2) {
+            width: 40%;
+            border-right: 1px solid #ddd;
+        }
+
+        .vocabulary-table th:nth-child(3),
+        .vocabulary-table td:nth-child(3) {
+            width: 20%;
+            text-align: center;
+        }
+
+        /* Input v tabulce */
+        .cell-input {
+            width: 100%;
+            border: 1px solid #ddd;
+            padding: 4px 6px; /* Zmenšeno z 8px */
+            font-size: 14px;
+            border-radius: 4px;
+            font-family: inherit;
+            background: white;
+            line-height: 1.2; /* Zmenšeno z výchozího 1.5 */
+        }
+
+        .cell-input:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.1);
+        }
+
+        .cell-input.hidden-text {
+            color: transparent;
+            user-select: none;
+        }
+
+        .cell-input.hidden-text:hover {
+            color: #333;
+        }
+
+        /* Tlačítka ve třetím sloupci */
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .action-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            background: #f0f0f0;
+        }
+
+        .action-btn:active {
+            transform: scale(0.9);
+        }
+
+        .action-btn.recording {
+            color: #dc3545;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .accuracy-score {
+            position: absolute;
+            background: #28a745;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 100;
+            animation: fadeInOut 3s;
+        }
+
+        @keyframes fadeInOut {
+            0% { opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+            to {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-20px);
+            }
+        }
+
+        /* Tlačítko přidat řádek */
+        .add-row-btn {
+            display: block;
+            width: calc(100% - 16px);
+            margin: 16px 8px;
+            padding: 12px;
+            background: white;
+            border: 2px dashed #007bff;
+            color: #007bff;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .add-row-btn:hover {
+            background: #f0f8ff;
+            border-color: #0056b3;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            max-width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            color: #dc3545;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: #666;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+        }
+
+        .modal-close:hover {
+            background: #f0f0f0;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        /* Menu tabulek */
+        .tables-menu {
+            padding: 0;
+        }
+
+        .new-table-section {
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            gap: 8px;
+        }
+
+        .new-table-input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .add-table-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-size: 20px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .add-table-btn:hover {
+            background: #c82333;
+        }
+
+        .table-list {
+            list-style: none;
+        }
+
+        .table-item {
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .table-item:hover {
+            background: #f8f9fa;
+        }
+
+        .table-item.active {
+            background: #e7f3ff;
+        }
+
+        .delete-table-btn {
+            background: none;
+            border: none;
+            color: #dc3545;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        .delete-table-btn:hover {
+            background: #ffe0e0;
+        }
+
+        .import-export-section {
+            padding: 16px;
+            border-top: 2px solid #333;
+        }
+
+        .import-export-title {
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        .import-export-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        .ie-btn {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #007bff;
+            background: white;
+            color: #007bff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .ie-btn:hover {
+            background: #007bff;
+            color: white;
+        }
+
+        /* Nápověda */
+        .help-content {
+            line-height: 1.6;
+        }
+
+        .help-content h3 {
+            color: #333;
+            margin: 20px 0 10px 0;
+            font-size: 16px;
+        }
+
+        .help-content h3:first-child {
+            margin-top: 0;
+        }
+
+        .help-content ul {
+            margin-left: 20px;
+            margin-bottom: 12px;
+        }
+
+        .help-content li {
+            margin: 6px 0;
+        }
+
+        .help-content strong {
+            color: #007bff;
+        }
+
+        /* Speed control */
+        .speed-control {
+            position: absolute;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 100;
+        }
+
+        .speed-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+
+        .speed-input {
+            width: 80px;
+            padding: 6px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        /* Loading spinner */
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .flag-emoji {
+            font-size: 16px;
+        }
+
+        /* Confirm dialog */
+        .confirm-dialog {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .confirm-message {
+            margin-bottom: 20px;
+            font-size: 16px;
+            color: #333;
+        }
+
+        .confirm-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .confirm-btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .confirm-btn.primary {
+            background: #dc3545;
+            color: white;
+        }
+
+        .confirm-btn.primary:hover {
+            background: #c82333;
+        }
+
+        .confirm-btn.secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .confirm-btn.secondary:hover {
+            background: #5a6268;
+        }
+
+        /* Hidden file input */
+        .hidden-file-input {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Horní lišta -->
+        <div class="top-bar">
+            <div class="left-controls">
+                <button class="icon-btn" id="helpBtn" title="Nápověda">
+                    <span>❓</span>
+                    <span class="tooltip">Nápověda</span>
+                </button>
+                <button class="icon-btn" id="tablesBtn" title="Tabulky">
+                    <span>⋮</span>
+                    <span class="tooltip">Tabulky</span>
+                </button>
+            </div>
+            
+            <div class="main-title">Výuka slovíček a frází anglicko-český</div>
+            
+            <div class="right-controls">
+                <button class="icon-btn" id="minimizeBtn" title="Minimalizovat">
+                    <span>−</span>
+                </button>
+                <button class="icon-btn" id="closeBtn" title="Zavřít">
+                    <span>×</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Status řádek -->
+        <div class="status-bar">
+            <span id="statusText" class="status-online">Zařízení ON line</span>
+        </div>
+
+        <!-- Název tabulky -->
+        <div class="table-name">
+            Tabulka - <span id="currentTableName">Test</span>
+        </div>
+
+        <!-- Hlavní obsah -->
+        <div class="content" id="mainContent">
+            <table class="vocabulary-table" id="vocabularyTable">
+                <thead>
+                    <tr>
+                        <th id="czechHeader" title="České slovíčko">
+                            Česky <span class="flag-text">&#x1F1E8;&#x1F1FF;</span>
+                        </th>
+                        <th id="englishHeader" title="Anglické slovíčko">
+                            Anglicky <span class="flag-text">&#x1F1FA;&#x1F1F8;</span>
+                        </th>
+                        <th>
+                            <button class="action-btn" id="speedBtn" title="Rychlost čtení">🔊</button>
+                            🎤 ×
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="vocabularyBody">
+                    <!-- Řádky budou generovány JavaScriptem -->
+                </tbody>
+            </table>
+
+            <button class="add-row-btn" id="addRowBtn">
+                + Přidat řádek
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal pro menu tabulek -->
+    <div class="modal" id="tablesModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Tabulky slovíček</div>
+                <button class="modal-close" id="closeTablesModal">×</button>
+            </div>
+            <div class="modal-body tables-menu">
+                <div class="new-table-section">
+                    <input type="text" class="new-table-input" id="newTableInput" placeholder="Název nové tabulky...">
+                    <button class="add-table-btn" id="addTableBtn">+</button>
+                </div>
+                <ul class="table-list" id="tableList">
+                    <!-- Seznam tabulek -->
+                </ul>
+                <div class="import-export-section">
+                    <div class="import-export-title">Import - Export</div>
+                    <div class="import-export-buttons">
+                        <button class="ie-btn" id="exportBtn">
+                            <span>⬇️</span>
+                            <span>Export</span>
+                        </button>
+                        <button class="ie-btn" id="importBtn">
+                            <span>⬆️</span>
+                            <span>Import</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal pro nápovědu -->
+    <div class="modal" id="helpModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Nápověda - Jak pracovat se slovníkem</div>
+                <button class="modal-close" id="closeHelpModal">×</button>
+            </div>
+            <div class="modal-body help-content">
+                <h3>Základní ovládání</h3>
+                <ul>
+                    <li>Aplikace slouží k výuce anglických slovíček a frází</li>
+                    <li>Slovíčka jsou organizována do tabulek podle témat</li>
+                    <li>Novou tabulku vytvoříte kliknutím na tři tečky (⋮) v záhlaví</li>
+                </ul>
+
+                <h3>Práce s tabulkou</h3>
+                <ul>
+                    <li><strong>Přidání slovíčka:</strong> Klikněte na tlačítko "+ Přidat řádek" pod tabulkou</li>
+                    <li><strong>Automatický překlad:</strong> Napište české nebo anglické slovo a překlad se doplní automaticky</li>
+                    <li><strong>Smazání řádku:</strong> Klikněte na "×" ve třetím sloupci</li>
+                </ul>
+
+                <h3>Testování znalostí</h3>
+                <ul>
+                    <li><strong>Skrytí českých slov:</strong> Klikněte na záhlaví "Česky 🇨🇿" - slova zmizí</li>
+                    <li><strong>Skrytí anglických slov:</strong> Klikněte na záhlaví "Anglicky 🇺🇸" - slova zmizí</li>
+                    <li><strong>Nápověda:</strong> Najeďte myší na skryté slovíčko - zobrazí se</li>
+                    <li><strong>Zobrazení všech:</strong> Klikněte znovu na záhlaví sloupce</li>
+                </ul>
+
+                <h3>Výslovnost</h3>
+                <ul>
+                    <li><strong>Poslech (🔊):</strong> Klikněte na reproduktor pro přečtení anglického slova</li>
+                    <li><strong>Rychlost čtení:</strong> Klikněte na reproduktor v záhlaví pro nastavení rychlosti</li>
+                    <li><strong>Test výslovnosti (🎤):</strong> Klikněte na mikrofon, vyslovte slovo a získejte hodnocení</li>
+                </ul>
+
+                <h3>Import a Export</h3>
+                <ul>
+                    <li>V menu tabulek najdete možnost "Import - Export"</li>
+                    <li><strong>Export:</strong> Stáhne všechna vaše data jako soubor</li>
+                    <li><strong>Import:</strong> Načte data ze souboru a doplní chybějící slovíčka</li>
+                    <li>Tímto způsobem můžete přenášet data mezi zařízeními</li>
+                </ul>
+
+                <h3>Offline režim</h3>
+                <ul>
+                    <li>Aplikace funguje i bez připojení k internetu</li>
+                    <li>Offline nejsou dostupné: automatický překlad, test výslovnosti</li>
+                    <li>Po připojení se automaticky synchronizují překlady</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal pro potvrzení -->
+    <div class="modal" id="confirmModal">
+        <div class="confirm-dialog">
+            <div class="confirm-message" id="confirmMessage"></div>
+            <div class="confirm-buttons">
+                <button class="confirm-btn secondary" id="confirmCancel">Zrušit</button>
+                <button class="confirm-btn primary" id="confirmOk">Potvrdit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden file input -->
+    <input type="file" id="fileInput" class="hidden-file-input" accept=".json">
+
+    <script src="app.js"></script>
+    <script>
+        // Registrace Service Worker pro offline podporu
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('Service Worker zaregistrován'))
+                .catch(err => console.log('Service Worker chyba:', err));
+        }
+    </script>
+</body>
+</html>
